@@ -1,0 +1,264 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'jlakshmanuduedu@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedOwner() ||
+        (isSignedIn() &&
+          request.auth.token.email_verified == true &&
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidHeroMap(hero) {
+      return hero is map &&
+        hero.keys().hasAll(['name', 'professionalTitle', 'headline', 'intro', 'brandEcosystem', 'heroImage']) &&
+        hero.keys().hasOnly(['name', 'professionalTitle', 'founderIdentity', 'headline', 'intro', 'brandEcosystem', 'heroImage']) &&
+        hero.name is string && hero.name.size() >= 1 && hero.name.size() <= 120 &&
+        hero.professionalTitle is string && hero.professionalTitle.size() <= 200 &&
+        (!('founderIdentity' in hero) || (hero.founderIdentity is string && hero.founderIdentity.size() <= 160)) &&
+        hero.headline is string && hero.headline.size() <= 240 &&
+        hero.intro is string && hero.intro.size() <= 2500 &&
+        hero.brandEcosystem is string && hero.brandEcosystem.size() <= 160 &&
+        hero.heroImage is string && hero.heroImage.size() <= 2048;
+    }
+
+    function isValidPortfolioContent(data) {
+      return data.keys().hasAll([
+          'hero',
+          'about',
+          'achievements',
+          'skillCategories',
+          'projects',
+          'futureConcepts',
+          'vision',
+          'experiences',
+          'education',
+          'certifications',
+          'contact',
+          'footer',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'hero',
+          'about',
+          'achievements',
+          'skillCategories',
+          'projects',
+          'futureConcepts',
+          'vision',
+          'experiences',
+          'education',
+          'certifications',
+          'contact',
+          'footer',
+          'customResumeName',
+          'customResumeMediaId',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        isValidHeroMap(data.hero) &&
+        data.about is map &&
+        data.achievements is list && data.achievements.size() <= 50 &&
+        (data.achievements.size() == 0 || data.achievements[0] is map) &&
+        data.skillCategories is list && data.skillCategories.size() <= 20 &&
+        (data.skillCategories.size() == 0 || data.skillCategories[0] is map) &&
+        data.projects is list && data.projects.size() <= 60 &&
+        (data.projects.size() == 0 || data.projects[0] is map) &&
+        data.futureConcepts is list && data.futureConcepts.size() <= 30 &&
+        (data.futureConcepts.size() == 0 || data.futureConcepts[0] is map) &&
+        data.vision is map &&
+        data.experiences is list && data.experiences.size() <= 50 &&
+        (data.experiences.size() == 0 || data.experiences[0] is map) &&
+        data.education is list && data.education.size() <= 20 &&
+        (data.education.size() == 0 || data.education[0] is map) &&
+        data.certifications is list && data.certifications.size() <= 60 &&
+        (data.certifications.size() == 0 || data.certifications[0] is map) &&
+        data.contact is map &&
+        data.footer is map &&
+        (!('customResumeName' in data) || (data.customResumeName is string && data.customResumeName.size() <= 200)) &&
+        (!('customResumeMediaId' in data) || (data.customResumeMediaId is string && data.customResumeMediaId.size() <= 160)) &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidPortfolioMedia(data) {
+      return data.keys().hasAll([
+          'id',
+          'dataUrl',
+          'mimeType',
+          'fileName',
+          'kind',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'dataUrl',
+          'mimeType',
+          'fileName',
+          'kind',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) &&
+        data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 900000 &&
+        data.mimeType in ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+        data.kind in [
+          'project_image',
+          'about_photo',
+          'achievement_photo',
+          'achievement_cert',
+          'education_marksheet',
+          'education_cert',
+          'certification_image',
+          'resume'
+        ] &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContactInquiry(data) {
+      return data.keys().hasAll(['id', 'name', 'email', 'category', 'subject', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'category', 'subject', 'message', 'createdAt']) &&
+        data.id is string && isValidId(data.id) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 254 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') &&
+        data.category in [
+          'Internship',
+          'Project collaboration',
+          'Hackathon',
+          'Startup partnership',
+          'Other opportunities'
+        ] &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 3000 &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    // Connection health probe document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // Immutable admin lookup collection
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Canonical public-read, owner-write portfolio state
+    match /portfolio_content/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(docId) &&
+        docId == 'main' &&
+        isValidPortfolioContent(incoming()) &&
+        isAdmin();
+      allow update: if isSignedIn() &&
+        isValidId(docId) &&
+        docId == 'main' &&
+        isValidPortfolioContent(incoming()) &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'hero',
+          'about',
+          'achievements',
+          'skillCategories',
+          'projects',
+          'futureConcepts',
+          'vision',
+          'experiences',
+          'education',
+          'certifications',
+          'contact',
+          'footer',
+          'customResumeName',
+          'customResumeMediaId',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    // Uploaded project screenshots, portraits, certificates, and official resume
+    match /portfolio_media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(mediaId) &&
+        isValidPortfolioMedia(incoming()) &&
+        incoming().id == mediaId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isSignedIn() &&
+        isValidId(mediaId) &&
+        isValidPortfolioMedia(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'dataUrl',
+          'mimeType',
+          'fileName',
+          'kind',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(mediaId) && isAdmin();
+    }
+
+    // Private visitor inquiries: visitors create, ONLY verified owner reads/lists/deletes
+    match /contact_inquiries/{inquiryId} {
+      allow get: if isSignedIn() && isValidId(inquiryId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin() && resource.data.id is string;
+      allow create: if isValidId(inquiryId) &&
+        isValidContactInquiry(incoming()) &&
+        incoming().id == inquiryId;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(inquiryId) && isAdmin();
+    }
+  }
+}

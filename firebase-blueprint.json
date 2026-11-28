@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "PortfolioContent": {
+      "title": "PortfolioContent",
+      "description": "Publicly readable, owner-managed structured portfolio document including hero, bio, achievements, skills, projects, innovation concepts, education, certifications, and contact links.",
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "object",
+          "description": "Hero name, professional title, headline, intro, brand ecosystem label, and hero image URL."
+        },
+        "about": {
+          "type": "object",
+          "description": "About section headline, bio paragraphs, illustration URL, optional portrait reference, and focus areas."
+        },
+        "achievements": {
+          "type": "array",
+          "description": "Ordered list of verified achievement cards and optional event photo/certificate references."
+        },
+        "skillCategories": {
+          "type": "array",
+          "description": "Skill groups with individual skill ratings and level labels."
+        },
+        "projects": {
+          "type": "array",
+          "description": "Featured and categorized projects with screenshots, stack, stage, and external links."
+        },
+        "futureConcepts": {
+          "type": "array",
+          "description": "Future innovation lab concepts clearly distinguished from completed projects."
+        },
+        "vision": {
+          "type": "object",
+          "description": "Entrepreneurial vision statement, guiding principles, and domain pillars."
+        },
+        "experiences": {
+          "type": "array",
+          "description": "Timeline entries for initiatives, presentations, and leadership experience."
+        },
+        "education": {
+          "type": "array",
+          "description": "Academic background records including marksheet and certificate links."
+        },
+        "certifications": {
+          "type": "array",
+          "description": "Certificate gallery items filtered by category with optional image references."
+        },
+        "contact": {
+          "type": "object",
+          "description": "Public contact channels (email, phone, WhatsApp, LinkedIn, GitHub, location, availability note)."
+        },
+        "footer": {
+          "type": "object",
+          "description": "Footer tagline, copyright name, and display year."
+        },
+        "customResumeName": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional filename for uploaded official resume document."
+        },
+        "customResumeMediaId": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional reference ID into portfolio_media for uploaded official resume."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest portfolio update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the authenticated owner who saved the document."
+        }
+      },
+      "required": [
+        "hero",
+        "about",
+        "achievements",
+        "skillCategories",
+        "projects",
+        "futureConcepts",
+        "vision",
+        "experiences",
+        "education",
+        "certifications",
+        "contact",
+        "footer",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "PortfolioMedia": {
+      "title": "PortfolioMedia",
+      "description": "Compressed uploaded project screenshots, portraits, certificates, and official resume files stored outside the main document to avoid Firestore 1MB document limits.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "maxLength": 900000
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/png", "image/jpeg", "image/webp", "application/pdf"]
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project_image",
+            "about_photo",
+            "achievement_photo",
+            "achievement_cert",
+            "education_marksheet",
+            "education_cert",
+            "certification_image",
+            "resume"
+          ]
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "dataUrl", "mimeType", "fileName", "kind", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Private visitor contact and collaboration submissions readable and manageable only by the authenticated portfolio owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Internship",
+            "Project collaboration",
+            "Hackathon",
+            "Startup partnership",
+            "Other opportunities"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 3000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "email", "category", "subject", "message", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Read-only lookup table for explicitly provisioned owner/admin UIDs.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/portfolio_content/{docId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioContent"
+      },
+      "description": "Canonical portfolio content document at /portfolio_content/main (publicly readable via get, strictly owner-writable)."
+    },
+    "/portfolio_media/{mediaId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioMedia"
+      },
+      "description": "Compressed uploaded screenshots, portraits, certificates, and official resume referenced by ID from /portfolio_content/main."
+    },
+    "/contact_inquiries/{inquiryId}": {
+      "schema": {
+        "$ref": "#/entities/ContactInquiry"
+      },
+      "description": "Visitor contact submissions (public create with strict validation; owner-only read, list, and delete)."
+    },
+    "/admins/{uid}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Immutable admin allowlist entries; self-get allowed, all client writes denied."
+    }
+  }
+}
